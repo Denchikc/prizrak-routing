@@ -1,17 +1,16 @@
-# AGENTS.md
+# Repository Guidelines
 
-## Purpose
-This repository is the source of truth for Denis's Prizrak-Box routing templates.
+## Project structure
 
-## Single instruction source
-All agent instructions live in this file. `CLAUDE.md` must contain exactly `@AGENTS.md`.
+This repository is the source of truth for Denis's Prizrak-Box routing templates. Keep all agent instructions here. `CLAUDE.md` must contain exactly `@AGENTS.md`.
 
-## Security rules
-- Never commit real subscription URLs, proxy IPs/hosts, ports tied to private accounts, usernames, passwords, tokens, UUIDs, or Personal AdGuard DoH identifiers.
-- Never commit generated `*_private.yaml`.
-- Never replace placeholders in `templates/*.template.yaml` with real credentials.
-- Do not print or log secrets from local generated files.
-- Public files must remain usable as templates without exposing private data.
+Edit the public Prizrak-Box profiles in `templates/denis-adguard.template.yaml` and `templates/denis-systemdns.template.yaml`. Apply shared routing changes to both. The browser generator lives in `docs/index.html`. Consult `docs/ARCHITECTURE.md` for traffic paths and `docs/CONNECTIVITY.md` for direct probe behavior. GitHub Actions validates templates and publishes `docs/` to Pages.
+
+Use two-space YAML indentation. Preserve rule order, group names, and `__UPPERCASE__` placeholders.
+
+## Security
+
+Keep public templates usable with placeholders. Substitute private values locally in the browser. Keep subscription URLs, proxy hosts and IPs, account-specific ports, credentials, tokens, UUIDs, personal DoH identifiers, and generated `*_private.yaml` files out of commits and review attachments. Never print or log secrets from generated files.
 
 ## Routing invariants
 - Each Prizrak profile receives only the nodes belonging to that profile/subscription via `remnawave.include-proxies`.
@@ -26,7 +25,6 @@ All agent instructions live in this file. `CLAUDE.md` must contain exactly `@AGE
 
 ## DNS invariants
 - Maintain two generated modes: Personal AdGuard DoH and System DNS.
-- Personal AdGuard URL must be injected locally by the generator, never stored in Git.
 - System DNS mode uses the system resolver.
 - DNS hijacking remains enabled in TUN templates.
 
@@ -35,13 +33,15 @@ All agent instructions live in this file. `CLAUDE.md` must contain exactly `@AGE
 - Keep `ping-config` conservative on mobile data; avoid high-frequency large downloads.
 - Do not reuse the same health-check URL for an always-active group if that would unintentionally inherit another group's `ping-config`.
 
-## Validation
-After changing a template:
-1. Run `python scripts/validate_templates.py`.
-2. Confirm no secret-like values or generated private files are tracked.
-3. Confirm all rule targets and `dialer-proxy` targets exist.
-4. Confirm `BYBIT_FIXED` is fail-closed.
-5. Confirm automatic groups still exclude RU.
+## Development and validation
+
+From the repository root, install PyYAML with `python -m pip install PyYAML`. After editing a template, run `python scripts/validate_templates.py` to check YAML syntax, group and rule targets, dialer targets, automatic RU exclusions, and Bybit fail-closed behavior. Check tracked files for secrets and generated private profiles.
+
+Preview the generator with `python -m http.server 8000 --bind 127.0.0.1 --directory docs` and open `http://127.0.0.1:8000/`. The preview fetches published templates from `main`. Validate local template edits separately. For generator changes, download both variants using dummy credentials and check the resulting values.
+
+## Commits and pull requests
+
+Use a short, descriptive commit subject. The current initial commit establishes no prefix convention. In pull requests, identify affected profiles, explain any routing or DNS behavior change, and report validation results. For generator layout changes, use dummy data in screenshots.
 
 ## Compatibility baseline
 - Prizrak-Box: 2.0.0-rc05
