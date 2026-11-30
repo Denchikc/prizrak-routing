@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prizrak routing — генератор</title>
+<style>
+:root{color-scheme:dark}
+body{font-family:system-ui,-apple-system,sans-serif;max-width:820px;margin:24px auto;padding:0 16px;background:#111;color:#eee}
+h1{font-size:1.7rem} h2{font-size:1.15rem}
+.card{background:#1c1c1e;border:1px solid #333;border-radius:16px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:650px){.grid{grid-template-columns:1fr}}
+label{display:block;margin:6px 0 5px;color:#ddd}
+input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #555;background:#222;color:#fff}
+button{padding:12px 16px;margin:8px 8px 0 0;border:0;border-radius:12px;background:#2e7d32;color:white;font-weight:650}
+.secondary{background:#455a64}
+small,p.note{color:#aaa;line-height:1.45}
+.warn{color:#ffcc80}
+.ok{color:#8bc34a}
+code{color:#b8d7ff}
+</style>
+</head>
+<body>
+<h1>Prizrak-Box — персональный генератор</h1>
+
+<div class="card">
+<p class="note">
+Страница загружает только публичные YAML-шаблоны из
+<code>Denchikc/prizrak-routing</code>. IP/host, логины, пароли и Personal AdGuard DoH
+никуда не отправляются: подстановка выполняется локально в браузере перед скачиванием файла.
+</p>
+
+<h2>Residential SOCKS — 4 поля</h2>
+<div class="grid">
+<div><label>IP / host</label><input id="resHost" autocomplete="off" placeholder="proxy.example.com"></div>
+<div><label>Port</label><input id="resPort" inputmode="numeric" autocomplete="off" placeholder="1080"></div>
+<div><label>Username</label><input id="resUser" autocomplete="off"></div>
+<div><label>Password</label><input id="resPass" type="password" autocomplete="off"></div>
+</div>
+
+<h2>Bybit Fixed SOCKS — 4 поля</h2>
+<div class="grid">
+<div><label>IP / host</label><input id="byHost" autocomplete="off" placeholder="proxy.example.com"></div>
+<div><label>Port</label><input id="byPort" inputmode="numeric" autocomplete="off" placeholder="1080"></div>
+<div><label>Username</label><input id="byUser" autocomplete="off"></div>
+<div><label>Password</label><input id="byPass" type="password" autocomplete="off"></div>
+</div>
+
+<h2>DNS</h2>
+<label>Personal AdGuard DoH URL (только для AdGuard YAML)</label>
+<input id="adg" autocomplete="off" placeholder="https://d.adguard-dns.com/dns-query/...">
+<p class="note">Это отдельное поле и не входит в восемь полей прокси.</p>
+</div>
+
+<div class="card">
+<button onclick="downloadKind('adg')">Скачать AdGuard YAML</button>
+<button class="secondary" onclick="downloadKind('sys')">Скачать System DNS YAML</button>
+<p id="status" class="note"></p>
+<p class="warn">Не публикуй созданные <code>*_private.yaml</code>: они содержат реальные адреса и учётные данные прокси.</p>
+</div>
+
+<script>
+const RAW_BASE='https://raw.githubusercontent.com/Denchikc/prizrak-routing/main/templates/';
+const URLS={
+  adg:RAW_BASE+'denis-adguard.template.yaml',
+  sys:RAW_BASE+'denis-systemdns.template.yaml'
+};
+
+function yamlString(v){return JSON.stringify(String(v));}
+function validPort(v){const n=Number(v);return Number.isInteger(n)&&n>0&&n<=65535;}
+function values(){
+  return {
+    rh:document.getElementById('resHost').value.trim(),
+    rp:document.getElementById('resPort').value.trim(),
+    ru:document.getElementById('resUser').value,
+    rw:document.getElementById('resPass').value,
+    bh:document.getElementById('byHost').value.trim(),
+    bp:document.getElementById('byPort').value.trim(),
+    bu:document.getElementById('byUser').value,
+    bw:document.getElementById('byPass').value,
+    adg:document.getElementById('adg').value.trim()
+  };
+}
+function validate(v,needAdg){
+  if(!v.rh||!validPort(v.rp)||!v.ru||!v.rw||!v.bh||!validPort(v.bp)||!v.bu||!v.bw)
+    throw new Error('Заполни восемь полей прокси и проверь номера портов.');
+  if(needAdg&&!/^https:\/\//i.test(v.adg))
+    throw new Error('Для AdGuard YAML укажи полный HTTPS DoH URL.');
+}
+function render(t,v,needAdg){
+  validate(v,needAdg);
+  const adgBase=v.adg.split('#')[0];
+  const out=t
+    .replaceAll('__RES_SERVER_YAML__',yamlString(v.rh))
+    .replaceAll('__RES_PORT__',String(Number(v.rp)))
+    .replaceAll('__RES_USERNAME_YAML__',yamlString(v.ru))
+    .replaceAll('__RES_PASSWORD_YAML__',yamlString(v.rw))
+    .replaceAll('__BYBIT_SERVER_YAML__',yamlString(v.bh))
+    .replaceAll('__BYBIT_PORT__',String(Number(v.bp)))
+    .replaceAll('__BYBIT_USERNAME_YAML__',yamlString(v.bu))
+    .replaceAll('__BYBIT_PASSWORD_YAML__',yamlString(v.bw))
+    .replaceAll('__ADGUARD_DOH_YAML__',needAdg?yamlString(adgBase+'#ENTRY'):yamlString('system'));
+  const unresolved=out.match(/__[A-Z0-9_]+__/g);
+  if(unresolved) throw new Error('В шаблоне остались плейсхолдеры: '+unresolved.join(', '));
+  return out;
+}
+function save(name,text){
+  const blob=new Blob([text],{type:'text/yaml;charset=utf-8'});
+  const a=document.createElement('a');
+  const u=URL.createObjectURL(blob);
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+async function downloadKind(kind){
+  const status=document.getElementById('status');
+  try{
+    status.className='note';
+    status.textContent='Загружаю актуальный публичный шаблон...';
+    const r=await fetch(URLS[kind],{cache:'no-store'});
+    if(!r.ok) throw new Error('Не удалось получить шаблон: HTTP '+r.status);
+    const template=await r.text();
+    const needAdg=kind==='adg';
+    const output=render(template,values(),needAdg);
+    save(needAdg?'Prizrak_Denis_AdGuard_private.yaml':'Prizrak_Denis_SystemDNS_private.yaml',output);
+    status.className='ok';
+    status.textContent='Готово. Приватный YAML сформирован локально.';
+  }catch(e){
+    status.className='warn';
+    status.textContent=e.message;
+  }
+}
+</script>
+</body>
+</html>

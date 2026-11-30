@@ -1,0 +1,16 @@
+# Private/generated output
+*_private.yaml
+private/
+secrets/
+.env
+.env.*
+*.secrets.*
+*.backup
+*.bak
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+__pycache__/
